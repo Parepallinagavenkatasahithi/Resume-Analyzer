@@ -6024,3 +6024,49 @@ SKILL_ONTOLOGY = {
         {"name": "Mobile Development Skill 500", "weight": 1.0, "aliases": ["Alias A500", "Alias B500"]},
     ],
 }
+
+
+from typing import Any, Dict, Iterable, List, Optional
+
+
+def get_ontology_categories() -> List[str]:
+    """Return sorted list of skill categories defined in SKILL_ONTOLOGY."""
+    return sorted(SKILL_ONTOLOGY.keys())
+
+
+def build_ontology_index() -> Dict[str, Dict[str, Any]]:
+    """Build a lowercase lookup index mapping skill names and aliases to metadata."""
+    index: Dict[str, Dict[str, Any]] = {}
+    for category, entries in SKILL_ONTOLOGY.items():
+        for entry in entries:
+            record = {
+                "name": entry["name"],
+                "category": category,
+                "weight": float(entry.get("weight", 1.0)),
+                "aliases": list(entry.get("aliases", [])),
+            }
+            index[entry["name"].lower()] = record
+            for alias in record["aliases"]:
+                index.setdefault(alias.lower(), record)
+    return index
+
+
+def find_skill_in_ontology(query: str) -> Optional[Dict[str, Any]]:
+    """Look up a skill or alias in SKILL_ONTOLOGY (case-insensitive)."""
+    cleaned = query.strip().lower()
+    if not cleaned:
+        return None
+    return build_ontology_index().get(cleaned)
+
+
+def score_skills_by_ontology(skills: Iterable[str]) -> float:
+    """Compute cumulative ontology weight for a collection of skill names/aliases."""
+    index = build_ontology_index()
+    seen: set[str] = set()
+    total = 0.0
+    for skill in skills:
+        entry = index.get(skill.strip().lower())
+        if entry and entry["name"] not in seen:
+            seen.add(entry["name"])
+            total += entry["weight"]
+    return round(total, 2)
