@@ -5000,3 +5000,68 @@ SEED_JOBS = [
     {"id": 4999, "title": "Data Scientist 4999", "company": "Company 4999", "location": "Location 99", "description": "We are looking for a highly skilled Data Scientist to join our amazing team. You should have experience with multiple technologies and a strong drive to succeed.", "required_skills": ["Programming Languages Skill 499", "Web Frameworks Skill 499"], "preferred_skills": ["Soft Skills Skill 499"]},
     {"id": 5000, "title": "DevOps Engineer 5000", "company": "Company 5000", "location": "Location 0", "description": "We are looking for a highly skilled DevOps Engineer to join our amazing team. You should have experience with multiple technologies and a strong drive to succeed.", "required_skills": ["Programming Languages Skill 0", "Web Frameworks Skill 0"], "preferred_skills": ["Soft Skills Skill 0"]},
 ]
+
+
+from typing import Any, Dict, Iterable, List, Optional
+
+
+def search_seed_jobs(
+    query: str = "",
+    location: Optional[str] = None,
+    limit: int = 20,
+) -> List[Dict[str, Any]]:
+    """Search SEED_JOBS by title/description/skills and optional location."""
+    q = query.strip().lower()
+    loc = location.strip().lower() if location else None
+    results: List[Dict[str, Any]] = []
+
+    for job in SEED_JOBS:
+        if loc and loc not in job["location"].lower():
+            continue
+        if q:
+            haystack = " ".join([
+                job["title"],
+                job["company"],
+                job["description"],
+                *job.get("required_skills", []),
+                *job.get("preferred_skills", []),
+            ]).lower()
+            if q not in haystack:
+                continue
+        results.append(job)
+        if len(results) >= max(1, limit):
+            break
+    return results
+
+
+def match_resume_skills_to_seed_jobs(
+    skills: Iterable[str],
+    limit: int = 10,
+) -> List[Dict[str, Any]]:
+    """Rank SEED_JOBS by overlap with a candidate's skills."""
+    skill_set = {s.strip().lower() for s in skills if s.strip()}
+    if not skill_set:
+        return []
+
+    scored: List[Dict[str, Any]] = []
+    for job in SEED_JOBS:
+        required = job.get("required_skills", [])
+        if not required:
+            continue
+        matched = [req for req in required if req.lower() in skill_set]
+        if not matched:
+            continue
+        missing = [req for req in required if req.lower() not in skill_set]
+        score = int((len(matched) / len(required)) * 100)
+        scored.append({
+            "id": job["id"],
+            "title": job["title"],
+            "company": job["company"],
+            "location": job["location"],
+            "match_score": score,
+            "matched_skills": matched,
+            "missing_skills": missing,
+        })
+
+    scored.sort(key=lambda item: (-item["match_score"], item["id"]))
+    return scored[: max(1, limit)]
