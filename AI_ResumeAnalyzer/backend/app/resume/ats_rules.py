@@ -1000,3 +1000,88 @@ ATS_RULES = [
     {"rule_id": "R999", "description": "Check for format pattern 999", "penalty": 2.0, "category": "Formatting"},
     {"rule_id": "R1000", "description": "Check for format pattern 1000", "penalty": 0.0, "category": "Formatting"},
 ]
+
+
+import re as _re
+from typing import Any, Dict, List
+
+
+_EMAIL_PATTERN = _re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+_PHONE_PATTERN = _re.compile(r"(?:\+?\d[\d\s\-()]{7,}\d)")
+_CORE_SECTIONS = ("experience", "education", "skills")
+
+
+def get_ats_rules_by_category(category: str) -> List[Dict[str, Any]]:
+    """Return configured ATS rules filtered by category (case-insensitive)."""
+    target = category.strip().lower()
+    return [rule for rule in ATS_RULES if rule.get("category", "").lower() == target]
+
+
+def evaluate_ats_rules(text: str) -> Dict[str, Any]:
+    """Evaluate resume text against practical ATS formatting and structure rules."""
+    cleaned = text.strip()
+    if not cleaned:
+        return {
+            "ats_score": 0,
+            "passed_checks": [],
+            "violations": [
+                {"rule_id": "ATS_EMPTY", "message": "Resume text is empty.", "penalty": 100.0}
+            ],
+        }
+
+    violations: List[Dict[str, Any]] = []
+    passed: List[str] = []
+    lowered = cleaned.lower()
+    words = cleaned.split()
+
+    if _EMAIL_PATTERN.search(cleaned):
+        passed.append("ATS_CONTACT_EMAIL")
+    else:
+        violations.append(
+            {"rule_id": "ATS_CONTACT_EMAIL", "message": "No email address detected.", "penalty": 15.0}
+        )
+
+    if _PHONE_PATTERN.search(cleaned):
+        passed.append("ATS_CONTACT_PHONE")
+    else:
+        violations.append(
+            {"rule_id": "ATS_CONTACT_PHONE", "message": "No phone number detected.", "penalty": 10.0}
+        )
+
+    missing_sections = [
+        sec for sec in _CORE_SECTIONS if not _re.search(rf"\b{sec}\b", lowered)
+    ]
+    if not missing_sections:
+        passed.append("ATS_CORE_SECTIONS")
+    else:
+        violations.append({
+            "rule_id": "ATS_CORE_SECTIONS",
+            "message": f"Missing core section headers: {', '.join(missing_sections)}.",
+            "penalty": float(len(missing_sections) * 10),
+        })
+
+    if 120 <= len(words) <= 1500:
+        passed.append("ATS_WORD_COUNT")
+    else:
+        violations.append({
+            "rule_id": "ATS_WORD_COUNT",
+            "message": "Word count should be between 120 and 1500 words for optimal ATS parsing.",
+            "penalty": 10.0,
+        })
+
+    if any(line.lstrip().startswith(("-", "*", "•")) for line in cleaned.splitlines()):
+        passed.append("ATS_BULLET_LISTS")
+    else:
+        violations.append({
+            "rule_id": "ATS_BULLET_LISTS",
+            "message": "Use bullet points to structure achievements.",
+            "penalty": 10.0,
+        })
+
+    total_penalty = sum(v["penalty"] for v in violations)
+    ats_score = max(0, min(100, int(round(100 - total_penalty))))
+    return {
+        "ats_score": ats_score,
+        "passed_checks": passed,
+        "violations": violations,
+    }
