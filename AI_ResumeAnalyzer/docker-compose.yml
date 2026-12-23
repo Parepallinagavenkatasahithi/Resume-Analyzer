@@ -1,16 +1,22 @@
-version: '3.8'
-
 services:
   backend:
-    build: 
+    build:
       context: ./backend
     ports:
       - "8000:8000"
     volumes:
       - ./backend:/app
     environment:
-      - DATABASE_URL=sqlite:///./sql_app.db
-  
+      - DATABASE_URL=${DATABASE_URL:-sqlite:///./sql_app.db}
+      - SECRET_KEY=${SECRET_KEY:-dev-local-change-me}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
   frontend:
     build:
       context: ./frontend
@@ -20,4 +26,8 @@ services:
       - ./frontend:/app
       - /app/node_modules
     environment:
-      - VITE_API_URL=http://localhost:8000
+      - VITE_API_URL=${VITE_API_URL:-http://localhost:8000}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
